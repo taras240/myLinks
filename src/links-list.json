@@ -1,62 +1,38 @@
 [
     {
         "name": "Youtube",
-        "preview": "./src/img/youtube.png",
+        "iconUrl": "./src/img/youtube.png",
         "description": "Video, streams",
-        "href": "http://youtube.com/"
+        "url": "http://youtube.com/"
     },
     {
         "name": "Twitch",
-        "preview": "./src/img/twitch.png",
+        "iconUrl": "./src/img/twitch.png",
         "description": "Streams",
-        "href": "https://www.twitch.tv/"
-    },
-    {
-        "name": "uakino",
-        "preview": "",
-        "description": "Films",
-        "href": "https://uakino.club/"
+        "url": "https://www.twitch.tv/"
     },
     {
         "name": "Facebook",
-        "preview": "./src/img/Facebook_icon.svg",
+        "iconUrl": "./src/img/Facebook_icon.svg",
         "description": "Social",
-        "href": "http://facebook.com"
-    },
-    {
-        "name": "Twitter",
-        "preview": "./src/img/Twitter.png",
-        "description": "Social",
-        "href": "http://twitter.com"
+        "url": "http://facebook.com"
     },
     {
         "name": "Outlook",
-        "preview": "./src/img/outlook.webp",
+        "iconUrl": "./src/img/outlook.webp",
         "description": "E-Mail",
-        "href": "http://outlook.com/"
-    },
-    {
-        "name": "Overclockers",
-        "preview": "./src/img/OC.jpg",
-        "description": "Hardware, software news",
-        "href": "http://overclockers.ua"
-    },
-    {
-        "name": "LEZ",
-        "preview": "./src/img/lez-logo.png",
-        "description": "Home",
-        "href": "https://my.lez.com.ua/"
+        "url": "http://outlook.com/"
     },
     {
         "name": "Office",
-        "preview": "./src/img/office.png",
+        "iconUrl": "./src/img/office.png",
         "description": "Office",
-        "href": "https://www.office.com/?auth=1"
+        "url": "https://www.office.com/?auth=1"
     },
     {
         "name": "ChatGPT",
-        "preview": "./src/img/chatGPT.svg",
+        "iconUrl": "./src/img/chatGPT.svg",
         "description": "Code",
-        "href": "https://chat.openai.com/"
+        "url": "https://chat.openai.com/"
     }
 ]

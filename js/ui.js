@@ -1,0 +1,333 @@
+import { ContextMenuElement, setContextMenuPosition } from "./components/contextMenu.js";
+import { CreationFormElement } from "./components/creationElement.js";
+import { FolderModalElement } from "./components/folderElement.js";
+import { getFolderLinkElements } from "./components/linkListElements.js";
+import { QuickNoteElement } from "./components/note.js";
+import { SettingsElement } from "./components/settings.js";
+import { ToolbarIconElement } from "./components/toolbarIcons.js";
+import { weatherCards, WeatherHintElement } from "./components/weather.js";
+import { inputType } from "./enums/inputTypes.js";
+import { getLinkItem, initLinkList, removeLinkItem, saveLinkItem, updateItemsOrder } from "./functions/listWorker.js";
+import { exportData, importData, initDefaultLocalData, isLocalDataOK, saveWidgetsData } from "./functions/localData.js";
+import { getWeather } from "./functions/openWeather.js";
+
+export class UI {
+    links = [];
+    curFolder = "root";
+    contextMenuItems = (contextEvent) => {
+        const parentFolder = contextEvent.target.closest(`#folder_container`);
+        const folderID = parentFolder?.dataset.parentID || "root";
+        return [
+            {
+                type: inputType.button,
+                label: "Додати елемент",
+                onClick: () => this.openCreation(folderID),
+            },
+            this.toMoveItemID ? {
+                type: inputType.button,
+                label: "Вставити сюди",
+                onClick: (event) => {
+                    this.pasteLink(folderID)
+                },
+            } : {},
+            {
+                type: inputType.container,
+                label: "Дані",
+                items: [
+                    {
+                        type: inputType.button,
+                        label: "Зберегти в файл",
+                        onClick: () => exportData(),
+                    },
+                    {
+                        type: inputType.button,
+                        label: "Відновити з файлу",
+                        onClick: async () => {
+                            await importData({
+                                onLoad: async () => {
+                                    await this.initData();
+                                    // this.openFolder();
+                                }
+                            });
+                        },
+                    },
+                ]
+            }
+        ]
+    };
+    linkContextMenu = (contextEvent, id) => {
+        const parentFolder = contextEvent.target.closest(`#folder_container`);
+        const folderID = parentFolder?.dataset.parentID || "root";
+        return [
+            {
+                type: inputType.button,
+                label: "Змінити елемент",
+                onClick: () => this.openEditor(id),
+            },
+            {
+                type: inputType.button,
+                label: "Вирізати елемент",
+                onClick: () => this.cutLink(id),
+            },
+            this.toMoveItemID ? {
+                type: inputType.button,
+                label: "Перемістити сюди",
+                onClick: (event) => {
+                    this.pasteLink(folderID)
+                },
+            } : {},
+            {
+                type: inputType.button,
+                label: "Видалити елемент",
+                onClick: () => this.removeLink(id),
+            },
+        ]
+    }
+    constructor() {
+        this.setBGImage();
+        this.initElements();
+        this.initData();
+        this.addEvents();
+        this.startClock();
+        this.initHeaderApps();
+        this.initWeather();
+        this.initNotes();
+
+    }
+    startClock() {
+        const setCurrentTime = () => {
+            const getTime = () => new Date();
+            const now = getTime();
+            const time = now.toLocaleTimeString().replace(/:\d+$/, "");
+            this.clockContainer.innerHTML = `${time}`;
+            this.clockWeatherContainer.innerText = now.toLocaleDateString("uk-UA", {
+                weekday: "long",
+                day: "numeric",
+                month: "long"
+            })
+        }
+        setCurrentTime();
+        setInterval(() => setCurrentTime(), 5_000);
+    }
+    async initWeather() {
+        const { currentWeather, weather } = await getWeather();
+        this.currentWeather = currentWeather;
+        const cards = weatherCards(weather);
+        this.weatherContainer.append(...cards);
+        this.headerWeatherPrev.src = `https://openweathermap.org/img/wn/${currentWeather.iconName}@2x.png`;
+        this.headerClock.innerText = `${currentWeather.weather}, ${currentWeather.temp}`;
+    }
+    openSettings() {
+        const settings = SettingsElement({});
+        this.app.append(settings);
+    }
+    initHeaderApps() {
+        const createNote = async () => {
+            const noteID = crypto.randomUUID();
+            window.widgetsData.savedNotes ??= [];
+            const savedNotes = window.widgetsData.savedNotes;
+            savedNotes.push(noteID);
+            await saveWidgetsData();
+            this.initNotes();
+        }
+        const appsContainer = document.querySelector(".header-toolbar");
+
+        const noteIcon = ToolbarIconElement({
+            title: "create note",
+            iconUrl: "./src/img/note.png",
+            onClick: createNote,
+        });
+        const settings = ToolbarIconElement({
+            title: "settings",
+            iconUrl: "./src/img/settings.png",
+            onClick: () => this.openSettings(),
+        });
+        appsContainer.append(settings, noteIcon);
+    }
+    initNotes() {
+        const clearNotes = () => {
+            document.querySelectorAll(".note__container")?.forEach(
+                note => note.remove()
+            )
+        }
+        clearNotes();
+        const savedNotes = window.widgetsData?.savedNotes ?? [];
+        savedNotes.forEach(noteID => {
+            const note = QuickNoteElement({ id: noteID });
+            this.app.append(note);
+        })
+    }
+
+    initElements() {
+        const $ = document.querySelector(".main_container");
+        this.app = $;
+
+        //*       ELEMENTS INITIALIZATION
+        this.clockContainer = $.querySelector(".time-block");
+        this.clockWeatherContainer = $.querySelector(".weather-block");
+        this.linksContainer = $.querySelector(".links-container");
+        this.headerClock = document.querySelector("#header-clock");
+        this.folderContainer = $.querySelector(".folder_container");
+        this.folderLinkContainer = $.querySelector(".folder-links");
+        this.creationContainer = $.querySelector(".creator_container");
+
+        //*        WEATHER ELEMENTS
+        this.weatherContainer = $.querySelector(".weather_container");
+        this.headerWeatherContainer = document.querySelector("#header-weather");
+        this.headerWeatherHint = document.querySelector(".header-weather_hint");
+        this.headerTemp = document.querySelector(".header-temp");
+        this.headerWeatherPrev = document.querySelector(".header-weather_prev");
+        //*        SEARCH
+        this.searchContainer = $.querySelector(".search-bar_container");
+        this.searchBar = $.querySelector("#search-bar");
+    }
+    switchHidden() {
+        this.showHidden = !this.showHidden;
+        this.app.classList.toggle("show-hidden", this.showHidden);
+        this.app.offsetWidth;
+    }
+    setBGImage() {
+        // const bgImageElement = document.getElementById("bg-image");
+        // let width = window.innerWidth;
+        // let height = window.innerHeight;
+        // let seed = new Date().getDate() * (new Date().getMonth() + 1);//Math.round(Math.random() * 1e3);
+        // bgImageElement.src = `https://picsum.photos/id/${206}/${width}/${height}`;
+
+
+    }
+    async initData() {
+        await this.loadData();
+    }
+    async loadData() {
+        if (!(await isLocalDataOK())) {
+            await initDefaultLocalData();
+        }
+        await initLinkList();
+        this.openFolder();
+    }
+    saveData() {
+
+    }
+    addEvents() {
+        this.app.addEventListener("contextmenu", (event) => {
+            event.preventDefault();
+            let menu;
+            this.app.querySelector(".context-menu")?.remove();
+            if (event.target.closest(".link-card")) {
+                const id = event.target.closest(".link-card").dataset.id;
+                menu = ContextMenuElement({ menuItems: this.linkContextMenu(event, id), event });
+            }
+            else {
+                menu = ContextMenuElement({ menuItems: this.contextMenuItems(event), event });
+            }
+            this.app.append(menu);
+            setContextMenuPosition(menu);
+        })
+        this.app.addEventListener("click", (event) => {
+            if (!event.target.closest(".modal__container,.context-menu")) {
+                this.app.querySelectorAll(".modal__container")?.forEach(el => el.remove());
+            }
+            this.app.querySelectorAll(".context-menu")?.forEach(el => el.remove());
+        })
+        document.addEventListener("keydown", (e) => {
+            switch (e.code) {
+                case "KeyP":
+                    this.switchHidden();
+                    break;
+                default:
+                    // console.log(e.code);
+                    break;
+            }
+        });
+        new Sortable(this.linksContainer, {
+            animation: 150,
+            onEnd: () => updateItemsOrder({ container: this.linksContainer }),
+            draggable: ".link-card",
+
+        });
+        this.headerWeatherPrev.addEventListener("mouseover", () => {
+            const weatherHint = WeatherHintElement(this.currentWeather);
+            this.headerWeatherContainer.querySelector(".hint")?.remove();
+            this.headerWeatherContainer.append(weatherHint);
+        });
+        this.headerWeatherPrev.addEventListener("mouseleave", () => {
+            this.headerWeatherContainer.querySelector(".hint")?.remove();
+        })
+    }
+    openCreation(folderID) {
+        const creationElement = CreationFormElement({
+            linkItem: {
+                parentID: folderID || "root",
+            },
+            headerText: "Додавання нового елемента",
+            onSave: (itemData) => {
+                this.saveLinkItem(itemData);
+            },
+        });
+        this.app.append(creationElement);
+    }
+    openEditor(linkID) {
+        const linkItem = getLinkItem(linkID);
+        const creationElement = CreationFormElement({
+            linkItem,
+            headerText: "Редагування елемента",
+            onSave: (itemData) => {
+                this.saveLinkItem(itemData);
+            },
+            isEditing: true,
+        });
+        this.app.append(creationElement);
+    }
+    cutLink(id) {
+        this.toMoveItemID = id;
+        document.querySelector(`.link-card[data-id="${id}"]`)?.classList.add("to-move");
+    }
+    pasteLink(parentID = "root") {
+        const link = getLinkItem(this.toMoveItemID);
+        this.toMoveItemID = null;
+        if (link) {
+            document.querySelector(`.link-card[data-id="${link.id}"]`)?.remove();
+            link.parentID = parentID;
+            link.index = Infinity;
+            this.saveLinkItem({ linkData: link })
+        }
+
+    }
+    removeLink(id) {
+        const parentID = getLinkItem(id)?.parentID;
+        removeLinkItem(id);
+        this.initData();
+        if (parentID && parentID !== "root") {
+            this.openFolder(parentID);
+        }
+    }
+    openFolder(folderID = "root") {
+        const folderItem = getLinkItem(folderID);
+        const linkElements = getFolderLinkElements(folderID);
+        this.app.querySelector(".modal__container")?.remove();
+        let linksContainer;
+        if (folderID === "root") {
+            linksContainer = this.app.querySelector(".links-container");
+        }
+        else {
+            const folderWindow = FolderModalElement({ folderItem, linkElements });
+            linksContainer = folderWindow.querySelector(".modal__links-container");
+            new Sortable(linksContainer, {
+                animation: 150,
+                onEnd: () => updateItemsOrder({ container: linksContainer }),
+                draggable: ".link-card",
+            });
+            this.app.append(folderWindow);
+        }
+        linksContainer.innerHTML = "";
+        linksContainer.append(...linkElements);
+        if (this.toMoveItemID) {
+            document.querySelector(`.link-card[data-id="${this.toMoveItemID}"]`)?.classList.add("to-move");
+        }
+    }
+    saveLinkItem({ linkData, isNew }) {
+        const parentID = linkData?.parentID ?? "root";
+        saveLinkItem({ link: linkData });
+        this.openFolder(parentID);
+    }
+}

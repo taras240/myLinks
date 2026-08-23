@@ -3,12 +3,18 @@
   flex-direction: column;
   flex: 1;
   align-items: center;
-  justify-content: end;
+  justify-content: center;
   font-size: 10rem;
   font-weight: 400;
-  color: white;
+  color: var(--font-color);
 }
+
 .weather-block {
-  font-size: 1.4rem;
+  font-size: 2rem;
   text-transform: capitalize;
+}
+
+.time-block {
+  line-height: 10rem;
+  margin-bottom: 1rem;
 }

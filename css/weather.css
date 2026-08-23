@@ -1,5 +1,5 @@
 .weather-card {
-  color: white;
+  color: var(--font-color);
   text-align: center;
   font-size: 14px;
   width: 90px;
@@ -24,6 +24,7 @@
 }
 
 .weather-card_day {
+  text-transform: capitalize;
   line-height: 30px;
   /* margin-bottom: 5px; */
   /* background-color: var(--primary-color); */
