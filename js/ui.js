@@ -122,40 +122,69 @@ export class UI {
         this.app.append(settings);
     }
     initHeaderApps() {
-        const createNote = async () => {
-            const noteID = crypto.randomUUID();
-            window.widgetsData.savedNotes ??= [];
-            const savedNotes = window.widgetsData.savedNotes;
-            savedNotes.push(noteID);
-            await saveWidgetsData();
-            this.initNotes();
-        }
         const appsContainer = document.querySelector(".header-toolbar");
 
-        const noteIcon = ToolbarIconElement({
-            title: "create note",
-            iconUrl: "./src/img/note.png",
-            onClick: createNote,
-        });
         const settings = ToolbarIconElement({
             title: "settings",
             iconUrl: "./src/img/settings.png",
             onClick: () => this.openSettings(),
         });
-        appsContainer.append(settings, noteIcon);
+        appsContainer.append(settings);
     }
-    initNotes() {
-        const clearNotes = () => {
-            document.querySelectorAll(".note__container")?.forEach(
-                note => note.remove()
-            )
-        }
-        clearNotes();
+    async createNote() {
+        const noteID = crypto.randomUUID();
+        window.widgetsData.savedNotes ??= [];
+        window.widgetsData.savedNotes.push(noteID);
+        await saveWidgetsData();
+        this.initNotes({ focusNoteID: noteID });
+    }
+    initNotes({ focusNoteID } = {}) {
+        this.notesPanel?.remove();
+        this.notesPanelToggle?.remove();
+        const notesPanel = document.createElement("aside");
+        notesPanel.className = "notes-panel";
+        notesPanel.setAttribute("aria-label", "Нотатки");
+        this.notesPanel = notesPanel;
+
+        const notesPanelToggle = document.createElement("button");
+        notesPanelToggle.className = "notes-panel__toggle";
+        notesPanelToggle.type = "button";
+        notesPanelToggle.textContent = "Нотатки";
+        notesPanelToggle.setAttribute("aria-label", "Відкрити нотатки");
+        notesPanelToggle.addEventListener("click", () => {
+            notesPanel.classList.add("notes-panel--active");
+            notesPanelToggle.classList.add("notes-panel__toggle--hidden");
+        });
+        this.notesPanelToggle = notesPanelToggle;
+
         const savedNotes = window.widgetsData?.savedNotes ?? [];
         savedNotes.forEach(noteID => {
             const note = QuickNoteElement({ id: noteID });
-            this.app.append(note);
-        })
+            notesPanel.append(note);
+        });
+
+        const addNoteButton = document.createElement("button");
+        addNoteButton.className = "notes-panel__add";
+        addNoteButton.type = "button";
+        addNoteButton.textContent = "Додати нотатку";
+        addNoteButton.addEventListener("click", () => this.createNote());
+        notesPanel.append(addNoteButton);
+        this.app.append(notesPanel, notesPanelToggle);
+
+        if (focusNoteID) {
+            notesPanel.classList.add("notes-panel--active");
+            notesPanelToggle.classList.add("notes-panel__toggle--hidden");
+            const newNoteText = document.getElementById(focusNoteID)?.querySelector(".note__textarea");
+            const focusNewNote = () => {
+                if (document.activeElement !== newNoteText) {
+                    newNoteText?.focus({ preventScroll: true });
+                }
+            };
+            focusNewNote();
+            [0, 50, 150].forEach(delay => {
+                setTimeout(focusNewNote, delay);
+            });
+        }
     }
 
     initElements() {
@@ -209,6 +238,15 @@ export class UI {
 
     }
     addEvents() {
+        document.addEventListener("pointerdown", (event) => {
+            if (event.target.closest(".notes-panel")) {
+                this.notesPanel?.classList.add("notes-panel--active");
+                this.notesPanelToggle?.classList.add("notes-panel__toggle--hidden");
+                return;
+            }
+            this.notesPanel?.classList.remove("notes-panel--active");
+            this.notesPanelToggle?.classList.remove("notes-panel__toggle--hidden");
+        });
         this.app.addEventListener("contextmenu", (event) => {
             event.preventDefault();
             let menu;

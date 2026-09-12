@@ -36,10 +36,6 @@
   transition: 0.5s;
 }
 
-.weather-card_min-temp {
-  /* line-height: 22px; */
-}
-
 .weather-card_max-temp {
   font-size: 16px;
   line-height: 30px;
@@ -53,10 +49,6 @@
 .weather-card_max-icon {
   margin: -10px auto -5px;
   width: 90px;
-}
-
-.weather-card_description {
-  /* font-size: 16px; */
 }
 
 .weather-card_precipitation-prob {
@@ -97,13 +89,4 @@
   border-left: 10px solid transparent;
   border-right: 10px solid transparent;
   border-bottom: 10px solid black;
-}
-
-.config-window {
-  position: fixed;
-  top: 50vh;
-  left: 50vw;
-  transform: translate(-50%, -50%);
-  background-color: black;
-  border-radius: 5px;
 }
