@@ -4,17 +4,48 @@
   flex: 1;
   align-items: center;
   justify-content: center;
-  font-size: 10rem;
+  gap: 0.35rem;
   font-weight: 400;
   color: var(--font-color);
 }
 
 .weather-block {
-  font-size: 2rem;
+  font-size: 1rem;
   text-transform: capitalize;
+  opacity: 0.7;
 }
 
 .time-block {
-  line-height: 10rem;
-  margin-bottom: 1rem;
+  font-size: clamp(4rem, 12vw, 9rem);
+  line-height: 1;
+  letter-spacing: -0.06em;
+  font-variant-numeric: tabular-nums;
+}
+
+.current-weather {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+  padding: 0.15rem 0.85rem 0.15rem 0.3rem;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: rgb(0 0 0 / 12%);
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.current-weather[hidden] {
+  display: none;
+}
+
+.current-weather__summary {
+  text-transform: capitalize;
+}
+
+.current-weather__icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: 0 0 auto;
 }

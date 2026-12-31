@@ -4,7 +4,6 @@ import { FolderModalElement } from "./components/folderElement.js";
 import { getFolderLinkElements } from "./components/linkListElements.js";
 import { QuickNoteElement } from "./components/note.js";
 import { SettingsElement } from "./components/settings.js";
-import { ToolbarIconElement } from "./components/toolbarIcons.js";
 import { weatherCards, WeatherHintElement } from "./components/weather.js";
 import { inputType } from "./enums/inputTypes.js";
 import { getLinkItem, initLinkList, removeLinkItem, saveLinkItem, updateItemsOrder } from "./functions/listWorker.js";
@@ -18,6 +17,16 @@ export class UI {
         const parentFolder = contextEvent.target.closest(`#folder_container`);
         const folderID = parentFolder?.dataset.parentID || "root";
         return [
+            {
+                type: inputType.button,
+                label: "Homepage",
+                onClick: () => this.openFolder("root"),
+            },
+            {
+                type: inputType.button,
+                label: "Налаштування",
+                onClick: () => this.openSettings(),
+            },
             {
                 type: inputType.button,
                 label: "Додати елемент",
@@ -89,7 +98,6 @@ export class UI {
         this.initData();
         this.addEvents();
         this.startClock();
-        this.initHeaderApps();
         this.initWeather();
         this.initNotes();
 
@@ -98,7 +106,10 @@ export class UI {
         const setCurrentTime = () => {
             const getTime = () => new Date();
             const now = getTime();
-            const time = now.toLocaleTimeString().replace(/:\d+$/, "");
+            const time = now.toLocaleTimeString("uk-UA", {
+                hour: "2-digit",
+                minute: "2-digit",
+            });
             this.clockContainer.innerHTML = `${time}`;
             this.clockWeatherContainer.innerText = now.toLocaleDateString("uk-UA", {
                 weekday: "long",
@@ -114,22 +125,13 @@ export class UI {
         this.currentWeather = currentWeather;
         const cards = weatherCards(weather);
         this.weatherContainer.append(...cards);
-        this.headerWeatherPrev.src = `https://openweathermap.org/img/wn/${currentWeather.iconName}@2x.png`;
-        this.headerClock.innerText = `${currentWeather.weather}, ${currentWeather.temp}`;
+        this.currentWeatherIcon.src = `https://openweathermap.org/img/wn/${currentWeather.iconName}@2x.png`;
+        this.currentWeatherSummary.innerText = `${currentWeather.weather}, ${currentWeather.temp}`;
+        this.currentWeatherContainer.hidden = false;
     }
     openSettings() {
         const settings = SettingsElement({});
         this.app.append(settings);
-    }
-    initHeaderApps() {
-        const appsContainer = document.querySelector(".header-toolbar");
-
-        const settings = ToolbarIconElement({
-            title: "settings",
-            iconUrl: "./src/img/settings.png",
-            onClick: () => this.openSettings(),
-        });
-        appsContainer.append(settings);
     }
     async createNote() {
         const noteID = crypto.randomUUID();
@@ -163,6 +165,20 @@ export class UI {
             notesPanel.append(note);
         });
 
+        new Sortable(notesPanel, {
+            animation: 150,
+            draggable: ".note__container",
+            filter: ".note__textarea, .note__color-trigger, .note__color-swatch, .note__delete-protection, .note__delete-checkbox, .note__close",
+            preventOnFilter: false,
+            onEnd: async () => {
+                window.widgetsData.savedNotes = Array.from(
+                    notesPanel.querySelectorAll(".note__container"),
+                    note => note.id,
+                );
+                await saveWidgetsData();
+            },
+        });
+
         const addNoteButton = document.createElement("button");
         addNoteButton.className = "notes-panel__add";
         addNoteButton.type = "button";
@@ -194,18 +210,16 @@ export class UI {
         //*       ELEMENTS INITIALIZATION
         this.clockContainer = $.querySelector(".time-block");
         this.clockWeatherContainer = $.querySelector(".weather-block");
+        this.currentWeatherContainer = $.querySelector(".current-weather");
+        this.currentWeatherIcon = $.querySelector(".current-weather__icon");
+        this.currentWeatherSummary = $.querySelector(".current-weather__summary");
         this.linksContainer = $.querySelector(".links-container");
-        this.headerClock = document.querySelector("#header-clock");
         this.folderContainer = $.querySelector(".folder_container");
         this.folderLinkContainer = $.querySelector(".folder-links");
         this.creationContainer = $.querySelector(".creator_container");
 
         //*        WEATHER ELEMENTS
         this.weatherContainer = $.querySelector(".weather_container");
-        this.headerWeatherContainer = document.querySelector("#header-weather");
-        this.headerWeatherHint = document.querySelector(".header-weather_hint");
-        this.headerTemp = document.querySelector(".header-temp");
-        this.headerWeatherPrev = document.querySelector(".header-weather_prev");
         //*        SEARCH
         this.searchContainer = $.querySelector(".search-bar_container");
         this.searchBar = $.querySelector("#search-bar");
@@ -239,6 +253,15 @@ export class UI {
     }
     addEvents() {
         document.addEventListener("pointerdown", (event) => {
+            const clickedNote = event.target.closest(".note__container");
+            this.notesPanel?.querySelectorAll(".note__container--editing").forEach(note => {
+                if (note !== clickedNote) {
+                    note.classList.remove("note__container--editing");
+                    note.querySelector(".note__color-panel")?.classList.remove("note__color-panel--open");
+                }
+            });
+            clickedNote?.classList.add("note__container--editing");
+
             if (event.target.closest(".notes-panel")) {
                 this.notesPanel?.classList.add("notes-panel--active");
                 this.notesPanelToggle?.classList.add("notes-panel__toggle--hidden");
@@ -283,13 +306,13 @@ export class UI {
             draggable: ".link-card",
 
         });
-        this.headerWeatherPrev.addEventListener("mouseover", () => {
+        this.currentWeatherIcon.addEventListener("mouseover", () => {
             const weatherHint = WeatherHintElement(this.currentWeather);
-            this.headerWeatherContainer.querySelector(".hint")?.remove();
-            this.headerWeatherContainer.append(weatherHint);
+            this.currentWeatherContainer.querySelector(".hint")?.remove();
+            this.currentWeatherContainer.append(weatherHint);
         });
-        this.headerWeatherPrev.addEventListener("mouseleave", () => {
-            this.headerWeatherContainer.querySelector(".hint")?.remove();
+        this.currentWeatherIcon.addEventListener("mouseleave", () => {
+            this.currentWeatherContainer.querySelector(".hint")?.remove();
         })
     }
     openCreation(folderID) {

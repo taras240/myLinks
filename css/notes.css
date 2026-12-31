@@ -57,8 +57,9 @@
 
 .note__container {
     width: 100%;
-    background: var(--header-color);
-    border: 1px solid rgb(232 184 74 / 70%);
+    --note-accent: #e8b84a;
+    background: color-mix(in srgb, var(--note-accent) 12%, var(--header-color));
+    border: 1px solid color-mix(in srgb, var(--note-accent) 70%, transparent);
     border-radius: 0.35rem;
     overflow: hidden;
     display: flex;
@@ -69,6 +70,19 @@
     box-shadow: 0 0.4rem 1.5rem rgb(0 0 0 / 30%);
     pointer-events: auto;
     animation: note-in 180ms ease-out both;
+    cursor: grab;
+}
+
+.note__container:active {
+    cursor: grabbing;
+}
+
+.note__container.sortable-ghost {
+    opacity: 0.35;
+}
+
+.note__container.sortable-chosen {
+    cursor: grabbing;
 }
 
 .note__close {
@@ -97,22 +111,128 @@
     flex: 1;
     width: 100%;
     padding: 0.5rem;
-    background: var(--header-color);
+    background: transparent;
 }
 
 .note__textarea {
     display: block;
     width: 100%;
-    min-height: 2.5rem;
+    height: 1.5rem;
+    min-height: 1.5rem;
     max-height: 60vh;
+    line-height: 1.5rem;
     overflow-y: auto;
-    background: var(--header-color);
+    background: transparent;
     color: var(--font-color);
     font-size: 1rem;
     font-weight: normal;
     font-family: inherit;
     resize: none;
     cursor: default;
+}
+
+.note__color-panel {
+    display: none;
+    align-items: center;
+    gap: 0.45rem;
+    width: 100%;
+    min-height: 2.25rem;
+    padding: 0.45rem 0.5rem;
+    border-top: 1px solid color-mix(in srgb, var(--note-accent) 28%, transparent);
+    background: rgb(0 0 0 / 8%);
+}
+
+.note__container--editing .note__color-panel {
+    display: flex;
+}
+
+.note__color-options {
+    display: none;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.note__color-panel--open .note__color-options {
+    display: flex;
+}
+
+.note__color-trigger,
+.note__color-swatch {
+    width: 1rem;
+    height: 1rem;
+    flex: 0 0 1rem;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--swatch-color);
+    cursor: pointer;
+    transition: transform 150ms, border-color 150ms;
+}
+
+.note__color-trigger {
+    border-color: var(--font-color);
+}
+
+.note__color-trigger:hover,
+.note__color-trigger:focus-visible,
+.note__color-swatch:hover,
+.note__color-swatch:focus-visible {
+    transform: scale(1.12);
+    outline: 0;
+}
+
+.note__color-swatch[aria-pressed="true"] {
+    display: none;
+}
+
+.note__delete-protection {
+    position: relative;
+    display: flex;
+    align-items: center;
+    margin-left: auto;
+    color: var(--font-color);
+    cursor: pointer;
+}
+
+.note__delete-checkbox {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.note__delete-icon {
+    width: 1.35rem;
+    height: 1.35rem;
+    display: block;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    color: var(--font-color);
+    opacity: 0.45;
+    transition: color 150ms, opacity 150ms, transform 150ms;
+}
+
+.note__delete-protection:hover .note__delete-icon,
+.note__delete-protection:focus-within .note__delete-icon {
+    color: var(--font-color);
+    transform: scale(1.08);
+}
+
+.note__delete-checkbox:checked+.note__delete-icon {
+    color: var(--note-accent);
+    opacity: 1;
+}
+
+.note__delete-checkbox:focus-visible+.note__delete-icon {
+    outline: 2px solid var(--font-color);
+    outline-offset: 0.15rem;
+    cursor: pointer;
 }
 
 .notes-panel__add {

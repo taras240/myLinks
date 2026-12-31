@@ -58,7 +58,7 @@ export async function getItemsListFromStorage() {
 export async function exportData() {
     const linksData = await getItemsListFromStorage();
     const version = "1.0";
-    const config = {};
+    const config = await getFromStorage(UI_CONFIG_NAME) || {};
     // const weatherConfig = JSON.parse(localStorage.getItem(OW_CONFIG_NAME));
     const weatherConfig = await getFromStorage(OW_CONFIG_NAME);
     const saveFile = { linksData, version, config, weatherConfig };
@@ -124,8 +124,7 @@ async function restoreData({ linksData, config, version, weatherConfig }) {
     }
     if (config) {
         await saveToStorage({
-            config,
+            [UI_CONFIG_NAME]: config,
         });
-        // localStorage.setItem("config", JSON.stringify(config));
     }
 }

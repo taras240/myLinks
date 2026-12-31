@@ -32,30 +32,30 @@ export function WeatherHintElement(currentWeather) {
         hour: "2-digit",
         minute: "2-digit",
     });
-    const headerWeatherHint = fromHtml(`
-        <div class="header-weather_hint hint">
-            <div class="header-hint_temp">
+    const currentWeatherHint = fromHtml(`
+        <div class="current-weather__hint hint">
+            <div class="current-weather__hint_temp">
                 Температура: ${currentWeather.temp}
             </div>
-            <div class="header-hint_feels-temp">
+            <div class="current-weather__hint_feels-temp">
                 Відчувається як: ${currentWeather.feelsTemp}
             </div>
-            <div class="header-hint_weather">
+            <div class="current-weather__hint_weather">
                 Погода: ${currentWeather.weather}
             </div>
-            <div class="header-hint_humidity">
+            <div class="current-weather__hint_humidity">
                 Вологість: ${currentWeather.humidity}
             </div>
-            <div class="header-hint_wind">
+            <div class="current-weather__hint_wind">
                 Швидкість вітру: ${currentWeather.windSpeed}
             </div>
-            <div class="header-hint_wind">
+            <div class="current-weather__hint_sunrise">
                 Схід сонця: ${formatTime(currentWeather.sunrise)}
             </div>
-            <div class="header-hint_wind">
+            <div class="current-weather__hint_sunset">
                 Захід сонця: ${formatTime(currentWeather.sunset)}
             </div>
         </div>
     `);
-    return headerWeatherHint;
+    return currentWeatherHint;
 }
