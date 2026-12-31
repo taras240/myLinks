@@ -98,9 +98,359 @@ export class UI {
         this.initData();
         this.addEvents();
         this.startClock();
+        this.initCalendar();
         this.initWeather();
         this.initNotes();
 
+    }
+    initCalendar(force = false) {
+        const monthElement = document.querySelector(".calendar__month");
+        const gridElement = document.querySelector(".calendar__grid");
+        const todayEventsElement = document.querySelector(".calendar__today-events");
+        if (!monthElement || !gridElement) return;
+
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = now.getMonth();
+        const calendarKey = `${year}-${month}-${now.getDate()}`;
+        if (!force && this.calendarKey === calendarKey && gridElement.childElementCount) return;
+        this.calendarKey = calendarKey;
+        const monthName = now.toLocaleDateString("uk-UA", {
+            month: "long",
+            year: "numeric",
+        });
+        monthElement.textContent = monthName;
+
+        const weekDays = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"];
+        gridElement.replaceChildren();
+
+        weekDays.forEach(dayName => {
+            const dayNameElement = document.createElement("div");
+            dayNameElement.className = "calendar__weekday";
+            dayNameElement.textContent = dayName;
+            dayNameElement.setAttribute("role", "columnheader");
+            gridElement.append(dayNameElement);
+        });
+
+        const firstDay = new Date(year, month, 1).getDay();
+        const mondayBasedFirstDay = (firstDay + 6) % 7;
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+        for (let index = 0; index < mondayBasedFirstDay; index++) {
+            gridElement.append(this.createCalendarDay("", false));
+        }
+        for (let day = 1; day <= daysInMonth; day++) {
+            const isToday = day === now.getDate();
+            const dateKey = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+            gridElement.append(this.createCalendarDay(day, isToday, dateKey));
+        }
+        const usedCells = mondayBasedFirstDay + daysInMonth;
+        const remainingCells = (7 - (usedCells % 7)) % 7;
+        const nextMonth = new Date(year, month + 1, 1);
+        const nextMonthYear = nextMonth.getFullYear();
+        const nextMonthIndex = nextMonth.getMonth();
+        const nextMonthDays = 7;
+        for (let index = 0; index < nextMonthDays; index++) {
+            const day = index + 1;
+            const dateKey = `${nextMonthYear}-${String(nextMonthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+            gridElement.append(this.createCalendarDay(day, false, dateKey, true));
+        }
+
+        if (todayEventsElement) {
+            const todayKey = `${year}-${String(month + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+            const todayEvents = this.getCalendarEventsForDate(todayKey);
+            todayEventsElement.replaceChildren();
+            todayEventsElement.hidden = todayEvents.length === 0;
+
+            todayEvents.forEach(event => {
+                const eventElement = document.createElement("button");
+                eventElement.type = "button";
+                eventElement.className = "calendar__today-event";
+                eventElement.textContent = event.text;
+                eventElement.addEventListener("click", () => this.openCalendarEventModal(todayKey));
+                todayEventsElement.append(eventElement);
+            });
+        }
+    }
+    createCalendarDay(day, isToday, dateKey, isOutsideMonth = false) {
+        const dayElement = document.createElement("div");
+        dayElement.className = "calendar__day";
+        dayElement.setAttribute("role", "gridcell");
+        if (!day) {
+            dayElement.classList.add("calendar__day--empty");
+        }
+        if (isOutsideMonth) {
+            dayElement.classList.add("calendar__day--outside");
+        }
+        if (isToday) {
+            dayElement.classList.add("calendar__day--today");
+            dayElement.setAttribute("aria-current", "date");
+        }
+        dayElement.textContent = day;
+        if (dateKey) {
+            const events = this.getCalendarEventsForDate(dateKey);
+            if (events.length) {
+                dayElement.classList.add("calendar__day--has-event");
+                dayElement.title = events.map(event => event.text).join("; ");
+                dayElement.setAttribute("aria-label", `${day}: ${events.map(event => event.text).join("; ")}`);
+            }
+            dayElement.tabIndex = 0;
+            dayElement.addEventListener("click", () => this.openCalendarEventModal(dateKey));
+            dayElement.addEventListener("keydown", (event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    this.openCalendarEventModal(dateKey);
+                }
+            });
+        }
+        return dayElement;
+    }
+    getCalendarEvents() {
+        window.widgetsData ??= {};
+        window.widgetsData.calendarEvents ??= [];
+        return window.widgetsData.calendarEvents;
+    }
+    parseCalendarDate(dateKey) {
+        const [year, month, day] = dateKey.split("-").map(Number);
+        return new Date(Date.UTC(year, month - 1, day));
+    }
+    dateMatchesCalendarEvent(dateKey, event) {
+        const date = this.parseCalendarDate(dateKey);
+        const startDate = this.parseCalendarDate(event.date);
+        if (event.excludedDates?.includes(dateKey)) return false;
+        if (!event.repeat || !event.repeatUnit) {
+            return dateKey === event.date;
+        }
+
+        const repeatCount = Math.max(1, Number(event.repeatCount) || 1);
+        if (date < startDate) return false;
+
+        if (event.repeatUnit === "days") {
+            const diff = Math.round((date - startDate) / 86_400_000);
+            return diff % repeatCount === 0;
+        }
+        if (event.repeatUnit === "weeks") {
+            const diff = Math.round((date - startDate) / 86_400_000);
+            return diff % (repeatCount * 7) === 0;
+        }
+        if (event.repeatUnit === "months") {
+            const startYear = startDate.getUTCFullYear();
+            const startMonth = startDate.getUTCMonth();
+            const targetYear = date.getUTCFullYear();
+            const targetMonth = date.getUTCMonth();
+            const diff = (targetYear - startYear) * 12 + targetMonth - startMonth;
+            return diff >= 0 && diff % repeatCount === 0 && date.getUTCDate() === startDate.getUTCDate();
+        }
+        return dateKey === event.date;
+    }
+    getCalendarEvent(dateKey) {
+        return this.getCalendarEvents().find(event => this.dateMatchesCalendarEvent(dateKey, event));
+    }
+    getCalendarEventsForDate(dateKey) {
+        return this.getCalendarEvents().filter(event => this.dateMatchesCalendarEvent(dateKey, event));
+    }
+    openCalendarEventModal(dateKey) {
+        this.app.querySelector(".calendar-event-modal")?.remove();
+        const dateEvents = this.getCalendarEventsForDate(dateKey);
+        const modal = document.createElement("div");
+        modal.className = "modal__container calendar-event-modal active";
+
+        const header = document.createElement("div");
+        header.className = "creation-header_container";
+        const title = document.createElement("h2");
+        title.className = "creation-header";
+        const [year, month, day] = dateKey.split("-").map(Number);
+        title.textContent = new Date(year, month - 1, day).toLocaleDateString("uk-UA", {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+        });
+        const closeButton = document.createElement("button");
+        closeButton.type = "button";
+        closeButton.className = "header-btn close-btn";
+        closeButton.addEventListener("click", () => modal.remove());
+        header.append(title, closeButton);
+
+        const form = document.createElement("div");
+        form.className = "calendar-event-modal__form";
+
+        const eventListLabel = document.createElement("span");
+        eventListLabel.className = "calendar-event-modal__list-label";
+        eventListLabel.textContent = "Події дня";
+
+        const eventList = document.createElement("div");
+        eventList.className = "calendar-event-modal__list";
+
+        const textLabel = document.createElement("label");
+        textLabel.htmlFor = "calendar-event-text";
+        textLabel.textContent = "Подія";
+        const textInput = document.createElement("input");
+        textInput.id = "calendar-event-text";
+        textInput.type = "text";
+        textInput.placeholder = "Назва події";
+
+        const repeatLabel = document.createElement("label");
+        repeatLabel.className = "calendar-event-modal__repeat-label";
+        repeatLabel.textContent = "Повторювати кожні";
+
+        const repeatCount = document.createElement("input");
+        repeatCount.id = "calendar-event-repeat-count";
+        repeatCount.type = "number";
+        repeatCount.min = "1";
+        repeatCount.step = "1";
+        repeatCount.value = "1";
+
+        const repeatUnit = document.createElement("select");
+        repeatUnit.id = "calendar-event-repeat-unit";
+        [
+            ["", "Не повторювати"],
+            ["days", "днів"],
+            ["weeks", "тижнів"],
+            ["months", "місяців"],
+        ].forEach(([value, label]) => {
+            const option = document.createElement("option");
+            option.value = value;
+            option.textContent = label;
+            repeatUnit.append(option);
+        });
+
+        const repeatRow = document.createElement("div");
+        repeatRow.className = "calendar-event-modal__repeat";
+        repeatRow.append(repeatCount, repeatUnit);
+
+        const footer = document.createElement("div");
+        footer.className = "modal__footer-container calendar-event-modal__footer";
+
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.className = "btn calendar-event-modal__delete";
+        deleteButton.textContent = "Видалити всю подію";
+        deleteButton.hidden = true;
+
+        const deleteOccurrenceButton = document.createElement("button");
+        deleteOccurrenceButton.type = "button";
+        deleteOccurrenceButton.className = "btn calendar-event-modal__delete-occurrence";
+        deleteOccurrenceButton.textContent = "Видалити лише цю дату";
+        deleteOccurrenceButton.hidden = true;
+
+        const newButton = document.createElement("button");
+        newButton.type = "button";
+        newButton.className = "btn";
+        newButton.textContent = "Нова подія";
+
+        const saveButton = document.createElement("button");
+        saveButton.type = "button";
+        saveButton.className = "btn";
+        saveButton.textContent = "Зберегти";
+
+        let selectedEvent = null;
+
+        const clearForm = () => {
+            selectedEvent = null;
+            textInput.value = "";
+            repeatCount.value = "1";
+            repeatUnit.value = "";
+            deleteButton.hidden = true;
+            deleteOccurrenceButton.hidden = true;
+            eventList.querySelectorAll("button").forEach(button => button.classList.remove("calendar-event-modal__item--active"));
+            textInput.focus();
+        };
+
+        const selectEvent = (event) => {
+            selectedEvent = event;
+            textInput.value = event.text;
+            repeatCount.value = String(event.repeatCount || 1);
+            repeatUnit.value = event.repeatUnit || "";
+            deleteButton.hidden = false;
+            deleteOccurrenceButton.hidden = !(event.repeatUnit || event.repeat);
+            eventList.querySelectorAll("button").forEach(button => {
+                button.classList.toggle("calendar-event-modal__item--active", button.dataset.eventId === event.id);
+            });
+        };
+
+        dateEvents.forEach(event => {
+            const eventButton = document.createElement("button");
+            eventButton.type = "button";
+            eventButton.className = "calendar-event-modal__item";
+            eventButton.dataset.eventId = event.id;
+            eventButton.textContent = event.text;
+            eventButton.addEventListener("click", () => selectEvent(event));
+            eventList.append(eventButton);
+        });
+
+        deleteButton.addEventListener("click", async () => {
+            if (!selectedEvent) return;
+            window.widgetsData.calendarEvents = this.getCalendarEvents().filter(item => item.id !== selectedEvent.id);
+            await saveWidgetsData();
+            this.initCalendar(true);
+            eventList.querySelector(`[data-event-id="${selectedEvent.id}"]`)?.remove();
+            clearForm();
+        });
+
+        deleteOccurrenceButton.addEventListener("click", async () => {
+            if (!selectedEvent) return;
+            window.widgetsData.calendarEvents = this.getCalendarEvents().map(item => {
+                if (item.id !== selectedEvent.id) return item;
+                const excludedDates = [...new Set([...(item.excludedDates || []), dateKey])];
+                return { ...item, excludedDates };
+            });
+            await saveWidgetsData();
+            modal.remove();
+            this.initCalendar(true);
+        });
+
+        newButton.addEventListener("click", clearForm);
+
+        saveButton.addEventListener("click", async () => {
+            const text = textInput.value.trim();
+            if (!text) {
+                textInput.focus();
+                return;
+            }
+            const events = this.getCalendarEvents();
+            if (selectedEvent) {
+                window.widgetsData.calendarEvents = events.map(item => item.id === selectedEvent.id ? {
+                    ...item,
+                    text,
+                    repeat: Boolean(repeatUnit.value),
+                    repeatCount: Math.max(1, Number.parseInt(repeatCount.value, 10) || 1),
+                    repeatUnit: repeatUnit.value,
+                } : item);
+                const selectedButton = eventList.querySelector(`[data-event-id="${selectedEvent.id}"]`);
+                if (selectedButton) selectedButton.textContent = text;
+            } else {
+                const newEvent = {
+                    id: crypto.randomUUID(),
+                    date: dateKey,
+                    text,
+                    repeat: Boolean(repeatUnit.value),
+                    repeatCount: Math.max(1, Number.parseInt(repeatCount.value, 10) || 1),
+                    repeatUnit: repeatUnit.value,
+                };
+                window.widgetsData.calendarEvents = [...events, newEvent];
+
+                const eventButton = document.createElement("button");
+                eventButton.type = "button";
+                eventButton.className = "calendar-event-modal__item";
+                eventButton.dataset.eventId = newEvent.id;
+                eventButton.textContent = newEvent.text;
+                eventButton.addEventListener("click", () => selectEvent(newEvent));
+                eventList.append(eventButton);
+                selectEvent(newEvent);
+            }
+            await saveWidgetsData();
+            this.initCalendar(true);
+        });
+        footer.append(deleteOccurrenceButton, deleteButton, newButton, saveButton);
+
+        form.append(eventListLabel, eventList, textLabel, textInput, repeatLabel, repeatRow, footer);
+        modal.append(header, form);
+        this.app.append(modal);
+        if (dateEvents.length) {
+            selectEvent(dateEvents[0]);
+        } else {
+            clearForm();
+        }
     }
     startClock() {
         const setCurrentTime = () => {
@@ -116,6 +466,7 @@ export class UI {
                 day: "numeric",
                 month: "long"
             })
+            this.initCalendar();
         }
         setCurrentTime();
         setInterval(() => setCurrentTime(), 5_000);
