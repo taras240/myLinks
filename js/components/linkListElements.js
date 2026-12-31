@@ -37,24 +37,41 @@ export function getListItemElement({ item }) {
     elementContainer.setAttribute("draggable", "true");
     elementContainer.setAttribute("data-private", Boolean(item.hidden));
 
-    elementContainer.addEventListener("dragstart", () => {
-        // parentContainer.classList.add("draggable-container");
+    elementContainer.addEventListener("dragstart", (event) => {
+        ui.draggedLinkID = id;
+        event.dataTransfer?.setData("text/plain", id);
         elementContainer.classList.add("dragging");
     });
     elementContainer.addEventListener("dragend", () => {
+        ui.draggedLinkID = null;
         elementContainer.classList.remove("dragging");
-        // changeElementPositionInList({
-        //     element: elementContainer,
-        //     link: item,
-        // });
-        // parentContainer.classList.remove("draggable-container");
+        elementContainer.closest(".links-container")?.classList.remove("drag-over");
     });
 
     if (type === "folder") {
         elementContainer.addEventListener("click", (e) => {
             e.stopPropagation();
             ui.openFolder(id);
-        })
+        });
+        elementContainer.addEventListener("dragover", (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            if (ui.draggedLinkID && ui.draggedLinkID !== id) {
+                elementContainer.classList.add("drag-over");
+            }
+        });
+        elementContainer.addEventListener("dragleave", () => {
+            elementContainer.classList.remove("drag-over");
+        });
+        elementContainer.addEventListener("drop", (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            elementContainer.classList.remove("drag-over");
+            const draggedID = ui.draggedLinkID || event.dataTransfer?.getData("text/plain");
+            if (draggedID) {
+                ui.moveLink(draggedID, id);
+            }
+        });
     }
     return elementContainer;
 

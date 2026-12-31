@@ -139,6 +139,19 @@ body {
   border-style: dashed;
 }
 
+.link-card.drag-over {
+  border-color: var(--bright-color);
+  border-style: dashed;
+  background-color: rgb(71 172 255 / 25%);
+}
+
+.links-container.drag-over,
+.creation-header_container.drag-over {
+  border-color: var(--bright-color);
+  border-style: dashed;
+  background-color: rgb(71 172 255 / 15%);
+}
+
 .folder_container .link-card {
   background-color: transparent;
 }

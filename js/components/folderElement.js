@@ -20,6 +20,7 @@ export function FolderModalElement({ folderItem, linkElements }) {
     container.dataset.parentID = id;
     const header = HeaderElement({ title: name, onClose: () => container.remove(), })
     const linksContainer = LinksContainer();
+    linksContainer.dataset.parentID = id;
     container.append(header, linksContainer);
     return container;
 }

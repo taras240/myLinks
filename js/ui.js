@@ -302,9 +302,32 @@ export class UI {
         });
         new Sortable(this.linksContainer, {
             animation: 150,
+            group: "links",
+            onAdd: (event) => {
+                const draggedID = event.item?.dataset.id;
+                if (draggedID) this.moveLink(draggedID, "root");
+            },
+            onRemove: () => updateItemsOrder({ container: this.linksContainer }),
             onEnd: () => updateItemsOrder({ container: this.linksContainer }),
             draggable: ".link-card",
-
+        });
+        this.linksContainer.addEventListener("dragover", (event) => {
+            event.preventDefault();
+            this.linksContainer.classList.add("drag-over");
+        });
+        this.linksContainer.addEventListener("dragleave", (event) => {
+            if (!this.linksContainer.contains(event.relatedTarget)) {
+                this.linksContainer.classList.remove("drag-over");
+            }
+        });
+        this.linksContainer.addEventListener("drop", (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            this.linksContainer.classList.remove("drag-over");
+            const draggedID = this.draggedLinkID || event.dataTransfer?.getData("text/plain");
+            if (draggedID) {
+                this.moveLink(draggedID, "root");
+            }
         });
         this.currentWeatherIcon.addEventListener("mouseover", () => {
             const weatherHint = WeatherHintElement(this.currentWeather);
@@ -347,12 +370,28 @@ export class UI {
         const link = getLinkItem(this.toMoveItemID);
         this.toMoveItemID = null;
         if (link) {
-            document.querySelector(`.link-card[data-id="${link.id}"]`)?.remove();
-            link.parentID = parentID;
-            link.index = Infinity;
-            this.saveLinkItem({ linkData: link })
+            this.moveLink(link.id, parentID);
         }
 
+    }
+    moveLink(linkID, parentID = "root") {
+        const link = getLinkItem(linkID);
+        if (!link || link.parentID === parentID) return;
+
+        if (link.type === "folder") {
+            let currentParentID = parentID;
+            while (currentParentID !== "root") {
+                if (currentParentID === linkID) return;
+                const parentFolder = getLinkItem(currentParentID);
+                if (!parentFolder) break;
+                currentParentID = parentFolder.parentID;
+            }
+        }
+
+        document.querySelector(`.link-card[data-id="${link.id}"]`)?.remove();
+        link.parentID = parentID;
+        link.index = Infinity;
+        this.saveLinkItem({ linkData: link });
     }
     removeLink(id) {
         const parentID = getLinkItem(id)?.parentID;
@@ -375,8 +414,32 @@ export class UI {
             linksContainer = folderWindow.querySelector(".modal__links-container");
             new Sortable(linksContainer, {
                 animation: 150,
+                group: "links",
+                onAdd: () => {
+                    const draggedID = this.draggedLinkID;
+                    if (draggedID) this.moveLink(draggedID, folderID);
+                },
+                onRemove: () => updateItemsOrder({ container: linksContainer }),
                 onEnd: () => updateItemsOrder({ container: linksContainer }),
                 draggable: ".link-card",
+            });
+            const folderHeader = folderWindow.querySelector(".creation-header_container");
+            folderHeader?.addEventListener("dragover", (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                folderHeader.classList.add("drag-over");
+            });
+            folderHeader?.addEventListener("dragleave", () => {
+                folderHeader.classList.remove("drag-over");
+            });
+            folderHeader?.addEventListener("drop", (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                folderHeader.classList.remove("drag-over");
+                const draggedID = this.draggedLinkID || event.dataTransfer?.getData("text/plain");
+                if (draggedID) {
+                    this.moveLink(draggedID, "root");
+                }
             });
             this.app.append(folderWindow);
         }
