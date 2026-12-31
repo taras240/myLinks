@@ -144,8 +144,7 @@ body {
 }
 
 .link-card[data-type="folder"] .link-preview {
-  border: 1px solid rgb(71 172 255 / 35%);
-  background-color: rgb(71 172 255 / 14%);
+  background-color: rgb(71 172 255 / 10%);
 }
 
 .link-card:hover,
